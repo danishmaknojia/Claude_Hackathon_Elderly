@@ -16,5 +16,7 @@ frontend/vite.config.d.ts
 .env.*
 backend/.env
 
-# Office temp files
+# Office files
+*.pptx
+*.docx
 ~$*
