@@ -11,6 +11,15 @@ CareCircle is a patient-centered caregiving coordination MVP with a shared patie
 
 ## Local run
 
+### One-command start
+
+```bash
+cd /Users/danishmak/Documents/Claude_Hackathon_Elderly
+./start.sh
+```
+
+This starts both the backend and frontend, installs missing dependencies if needed, writes logs into `.run/`, and stops both servers when you press `Ctrl-C`.
+
 ### Backend
 
 ```bash

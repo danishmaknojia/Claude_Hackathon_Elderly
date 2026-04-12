@@ -6,6 +6,11 @@ from enum import Enum
 from pydantic import BaseModel, Field
 
 
+class EventCategory(str, Enum):
+    MEDICAL = "medical"
+    DAILY_LIFE = "daily_life"
+
+
 class EventStatus(str, Enum):
     UNASSIGNED = "unassigned"
     CLAIMED = "claimed"
@@ -41,6 +46,9 @@ class PatientProfile(BaseModel):
     summary: str = ""
     summary_source: str = "fallback"
     summary_updated_at: datetime | None = None
+    home_address: str = ""
+    home_lat: float | None = None
+    home_lng: float | None = None
 
 
 class FamilyMember(BaseModel):
@@ -51,16 +59,22 @@ class FamilyMember(BaseModel):
     energy_check_in: int | None = Field(default=None, ge=1, le=5)
     distance_minutes: int = Field(default=0, ge=0)
     private_notes: str | None = None
+    home_address: str = ""
+    home_lat: float | None = None
+    home_lng: float | None = None
 
 
 class CareEvent(BaseModel):
     id: str
     patient_id: str
     type: str
+    category: EventCategory = EventCategory.DAILY_LIFE
     title: str
     starts_at: datetime
     ends_at: datetime
     location: str | None = None
+    location_lat: float | None = None
+    location_lng: float | None = None
     notes: str = ""
     urgency: int = Field(default=1, ge=1, le=3)
     status: EventStatus = EventStatus.UNASSIGNED
@@ -70,6 +84,7 @@ class CareEvent(BaseModel):
     observations: str | None = None
     documents: list[str] = Field(default_factory=list)
     created_by: str | None = None
+    created_at: datetime | None = None
 
 
 class PersonalCalendarEntry(BaseModel):
@@ -105,6 +120,7 @@ class JoinFamilyRequest(BaseModel):
 
 class CreateEventRequest(BaseModel):
     type: str
+    category: EventCategory = EventCategory.DAILY_LIFE
     title: str
     starts_at: datetime
     ends_at: datetime
@@ -112,6 +128,25 @@ class CreateEventRequest(BaseModel):
     notes: str = ""
     urgency: int = Field(default=1, ge=1, le=3)
     created_by: str | None = None
+
+
+class UpdateEventRequest(BaseModel):
+    type: str | None = None
+    category: EventCategory | None = None
+    title: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    location: str | None = None
+    notes: str | None = None
+    urgency: int | None = Field(default=None, ge=1, le=3)
+
+
+class UpdateCalendarEntryRequest(BaseModel):
+    title: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    availability: AvailabilityState | None = None
+    notes: str | None = None
 
 
 class ClaimEventRequest(BaseModel):
@@ -166,6 +201,24 @@ class MyStrainResponse(BaseModel):
     trend: list[dict[str, int | str]]
     breakdown: dict[str, int]
     suggestion: str
+    family_average_score: int = 0
+
+
+class WellbeingInsightsResponse(BaseModel):
+    member_id: str
+    recovery_tips: list[str]
+    workload_recommendations: list[str]
+    summary: str
+    source: str
+
+
+class FamilyAvailabilityWindow(BaseModel):
+    member_id: str
+    name: str
+    relationship: str
+    starts_at: datetime
+    ends_at: datetime
+    state: AvailabilityState
 
 
 class BootstrapResponse(BaseModel):
@@ -175,6 +228,7 @@ class BootstrapResponse(BaseModel):
     family_members: list[FamilyMember]
     care_events: list[CareEvent]
     my_calendar: list[PersonalCalendarEntry]
+    family_availability: list[FamilyAvailabilityWindow]
     shared_strain: list[SharedStrainCard]
     my_strain: MyStrainResponse
 

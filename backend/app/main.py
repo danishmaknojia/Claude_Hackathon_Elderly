@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Query
@@ -14,12 +20,22 @@ from .models import (
     CreateEventRequest,
     CreateFamilyRequest,
     EventStatus,
+    FamilyAvailabilityWindow,
     FamilyGroup,
     FamilyMember,
     JoinFamilyRequest,
     PersonalCalendarEntry,
+    UpdateCalendarEntryRequest,
+    UpdateEventRequest,
+    WellbeingInsightsResponse,
 )
-from .services import availability_for_event, calculate_strain, generate_summary, shared_strain_cards
+from .services import (
+    availability_for_event,
+    calculate_strain,
+    generate_summary,
+    generate_wellbeing_insights,
+    shared_strain_cards,
+)
 from .store import MemoryStore
 
 app = FastAPI(title="CareCircle API", version="0.1.0")
@@ -53,6 +69,24 @@ def healthcheck() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def build_family_availability(store: MemoryStore) -> list[FamilyAvailabilityWindow]:
+    windows: list[FamilyAvailabilityWindow] = []
+    for member in store.family_members:
+        for entry in store.personal_entries:
+            if entry.family_member_id == member.id:
+                windows.append(
+                    FamilyAvailabilityWindow(
+                        member_id=member.id,
+                        name=member.name,
+                        relationship=member.relationship,
+                        starts_at=entry.starts_at,
+                        ends_at=entry.ends_at,
+                        state=entry.availability,
+                    )
+                )
+    return sorted(windows, key=lambda w: w.starts_at)
+
+
 @app.get("/api/bootstrap", response_model=BootstrapResponse)
 def bootstrap(member_id: str = Query("member-1")) -> BootstrapResponse:
     member = require_member(member_id)
@@ -63,6 +97,7 @@ def bootstrap(member_id: str = Query("member-1")) -> BootstrapResponse:
         family_members=store.family_members,
         care_events=sorted(store.care_events, key=lambda event: event.starts_at),
         my_calendar=sorted(store.get_personal_entries(member_id), key=lambda entry: entry.starts_at),
+        family_availability=build_family_availability(store),
         shared_strain=shared_strain_cards(store),
         my_strain=calculate_strain(store, member),
     )
@@ -118,6 +153,7 @@ def create_patient_event(payload: CreateEventRequest):
         id=store.new_id("event"),
         patient_id=store.patient.id,
         type=payload.type,
+        category=payload.category,
         title=payload.title,
         starts_at=payload.starts_at,
         ends_at=payload.ends_at,
@@ -131,9 +167,24 @@ def create_patient_event(payload: CreateEventRequest):
         observations=None,
         documents=[],
         created_by=creator.id if creator else None,
+        created_at=datetime.now(UTC),
     )
     store.care_events.append(new_event)
     return new_event
+
+
+@app.delete("/api/events/{event_id}", status_code=204)
+def delete_event(event_id: str):
+    event = require_event(event_id)
+    store.care_events.remove(event)
+
+
+@app.patch("/api/events/{event_id}")
+def update_event(event_id: str, payload: UpdateEventRequest):
+    event = require_event(event_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(event, field, value)
+    return event
 
 
 @app.patch("/api/events/{event_id}/claim")
@@ -187,6 +238,24 @@ def create_calendar_entry(payload: CreateCalendarEntryRequest):
     return entry
 
 
+@app.delete("/api/me/calendar/{entry_id}", status_code=204)
+def delete_calendar_entry(entry_id: str):
+    entry = next((e for e in store.personal_entries if e.id == entry_id), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Calendar entry not found.")
+    store.personal_entries.remove(entry)
+
+
+@app.patch("/api/me/calendar/{entry_id}")
+def update_calendar_entry(entry_id: str, payload: UpdateCalendarEntryRequest):
+    entry = next((e for e in store.personal_entries if e.id == entry_id), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Calendar entry not found.")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(entry, field, value)
+    return entry
+
+
 @app.get("/api/me/strain")
 def get_my_strain(member_id: str = Query(...)):
     member = require_member(member_id)
@@ -201,6 +270,12 @@ def get_family_strain():
 @app.post("/api/summary/generate")
 def refresh_summary():
     return generate_summary(store)
+
+
+@app.get("/api/me/wellbeing-insights", response_model=WellbeingInsightsResponse)
+def get_wellbeing_insights(member_id: str = Query(...)):
+    member = require_member(member_id)
+    return generate_wellbeing_insights(store, member)
 
 
 @app.get("/api/family/stats")

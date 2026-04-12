@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.run/
 
 backend/.venv/
 frontend/node_modules/
@@ -13,3 +14,7 @@ frontend/vite.config.d.ts
 
 .env
 .env.*
+backend/.env
+
+# Office temp files
+~$*
