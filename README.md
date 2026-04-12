@@ -1,45 +1,61 @@
 # CareCircle
 
-CareCircle is a patient-centered caregiving coordination MVP with a shared patient calendar, private family availability blocks, a privacy-preserving care-energy system, and an LLM-ready patient life summary flow.
+**Coordinated caregiving for families, powered by Claude.**
 
-## What is included
+CareCircle helps families share the load of caring for an aging loved one. It gives every family member a shared calendar of care tasks, a private view of their own availability, and an AI-generated patient summary — all while protecting each person's privacy.
 
-- `backend/`: FastAPI API with seeded demo data and the product-plan endpoint surface.
-- `frontend/`: React + Vite single-page app with dashboard, event detail, private calendar, wellbeing, and family overview screens.
-- Privacy boundary: only derived availability and coarse strain indicators are shared. Private calendar details and detailed strain stay scoped to the selected member view.
-- Summary generation: falls back to a deterministic local summary and can call Anthropic if `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` are set.
+Built for the [Claude Hackathon](https://github.com/danishmaknojia/Claude_Hackathon_Elderly).
 
-## Local run
+---
 
-### One-command start
+## Key Features
+
+| Feature | Description |
+|---|---|
+| **Shared Care Calendar** | View, claim, and complete care events (appointments, errands, visits) in one place |
+| **Care-Energy Score** | A private strain metric that tells each caregiver how stretched they are — only a coarse "battery" indicator is shared with the group |
+| **Wellbeing Insights** | Personalized recovery tips and workload recommendations powered by Claude |
+| **Patient Summary** | An LLM-generated overview of the patient's recent care and upcoming needs, refreshed after every completed event |
+| **Private Availability** | Block out personal time on a private calendar — the family only sees "available," "busy," or "maybe" |
+| **Family Overview** | See who's doing well and who might need help, without exposing anyone's private details |
+
+---
+
+## Tech Stack
+
+- **Frontend** — React 18, TypeScript, Vite
+- **Backend** — Python 3, FastAPI
+- **AI** — Anthropic Claude (patient summaries + wellbeing insights)
+- **Data** — In-memory store with seeded demo data
+
+---
+
+## Getting Started
+
+### Quick start (recommended)
 
 ```bash
-cd /Users/danishmak/Documents/Claude_Hackathon_Elderly
+git clone https://github.com/danishmaknojia/Claude_Hackathon_Elderly.git
+cd Claude_Hackathon_Elderly
 ./start.sh
 ```
 
-This starts both the backend and frontend, installs missing dependencies if needed, writes logs into `.run/`, and stops both servers when you press `Ctrl-C`.
+This installs dependencies, starts both servers, and opens the app. Press `Ctrl-C` to stop.
 
-### Backend
+### Manual setup
+
+**Backend**
 
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API defaults to `http://127.0.0.1:8000`.
+API runs at `http://localhost:8000`.
 
-Optional Anthropic configuration:
-
-```bash
-export ANTHROPIC_API_KEY=...
-export ANTHROPIC_MODEL=...
-```
-
-### Frontend
+**Frontend**
 
 ```bash
 cd frontend
@@ -47,18 +63,44 @@ npm install
 npm run dev
 ```
 
-The Vite dev server runs on `http://127.0.0.1:5173` and points at `http://127.0.0.1:8000` by default. Override with `VITE_API_BASE_URL` if needed.
+App runs at `http://localhost:5173`.
 
-## Implemented MVP scope
+### Environment variables
 
-- Shared patient calendar with unassigned, claimed, and completed care events
-- Care-event detail with availability roster and claim/complete actions
-- Post-event notes feeding the patient summary refresh flow
-- Private calendar blocks that only expose `available`, `busy`, or `maybe` to the group
-- Private strain score and shared battery indicators
-- Simulated multi-member view switching for demo purposes in lieu of auth
+Create `backend/.env` to enable Claude-powered features:
 
-## Notes
+```
+ANTHROPIC_API_KEY=your-key-here
+ANTHROPIC_MODEL=claude-haiku-4-5-20251001
+```
 
-- Data is seeded in-memory for demo velocity. Replacing the `MemoryStore` with PostgreSQL models is the next backend step.
-- Invite codes and member switching are simplified for MVP demonstration and not secure authentication.
+Without these, the app falls back to deterministic local summaries — everything still works.
+
+---
+
+## Architecture
+
+```
+frontend/          React SPA (Vite)
+  src/App.tsx      All screens: dashboard, event detail, calendar, wellbeing, family
+  src/api.ts       API client
+  src/types.ts     Shared TypeScript types
+
+backend/           FastAPI server
+  app/main.py      Routes and CORS
+  app/models.py    Pydantic models
+  app/services.py  Business logic, strain scoring, Anthropic integration
+  app/store.py     In-memory data store with demo seed data
+```
+
+### Privacy model
+
+Private data (calendar details, exact strain scores, energy check-ins) never leaves the owning member's view. The family only sees derived, coarse signals — availability states and battery-level indicators.
+
+---
+
+## Demo Notes
+
+- Data is seeded in-memory for demo speed. A PostgreSQL-backed store is the natural next step.
+- Member switching is simulated via a dropdown in lieu of real authentication.
+- The Anthropic integration gracefully degrades — if no API key is set or the call fails, the app uses local fallback logic.
